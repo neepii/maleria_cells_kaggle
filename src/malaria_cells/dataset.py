@@ -9,6 +9,7 @@ import pandas as pd
 LABELS = {"Uninfected": 0, "Parasitized": 1}
 SPLITS = ("train", "val", "test")
 SPLIT_SEED = 4
+INDEX_COLUMNS = ("path", "target", "group", "split")
 
 
 def group_id(filename: str) -> str:
@@ -57,4 +58,4 @@ def build_index(directory: Path = Path("data/raw")) -> pd.DataFrame:
         for path in files:
             group = group_id(path.name)
             rows.append((path.relative_to(root).as_posix(), target, group, group_split(group)))
-    return pd.DataFrame(rows, columns=["path", "target", "group", "split"])
+    return pd.DataFrame(rows, columns=INDEX_COLUMNS)

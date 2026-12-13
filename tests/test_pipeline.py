@@ -67,11 +67,14 @@ def test_rgb_and_mask(root):
 
 def test_features_exclude_background(root):
     cell = load_cell(root / build_index(root).iloc[0]["path"])
-    assert extract_features(cell) == {"mean_red": 160.0, "mean_green": 30.0, "mean_blue": 90.0}
+    features = extract_features(cell)
+    assert [features[f"mean_{c}"] for c in ("red", "green", "blue")] == [160, 30, 90]
 
 
 def test_rejects_missing_or_inconsistent_features(root):
     index = build_index(root)
+    with pytest.raises(ValueError, match="нет изображений"):
+        extract_table(root, index.iloc[:0])
     with pytest.raises(ValueError, match="Пустой набор"):
         extract_table(root, index, lambda cell: {})
     with pytest.raises(ValueError, match="значение"):
