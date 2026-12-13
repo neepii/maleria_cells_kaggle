@@ -1,0 +1,93 @@
+"""Проверки на маленьком искусственном наборе без доступа к Kaggle."""
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from PIL import Image
+
+from malaria_cells.__main__ import main
+from malaria_cells.dataset import LABELS, build_index, group_id, group_split
+from malaria_cells.features import extract_features, extract_table
+from malaria_cells.images import load_cell
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    root = tmp_path / "cell_images"
+    for label in LABELS:
+        folder = root / label
+        folder.mkdir(parents=True)
+        (folder / "Thumbs.db").touch()
+        for group in ("C5", "C2", "C1", "C4"):
+            image = Image.new("RGB", (3, 2))
+            image.putpixel((1, 0), (160, 30, 90))
+            image.save(folder / f"{group}_thinF_IMG_cell_{LABELS[label]}.png")
+    return root
+
+
+def test_index_ignores_nested_copy_and_keeps_groups_together(root):
+    for label in LABELS:
+        copy = root / "cell_images" / label
+        copy.mkdir(parents=True)
+        (copy / "C6.png").touch()
+    index = build_index(root.parent)
+    assert index["target"].value_counts().to_dict() == {0: 4, 1: 4}
+    assert index["path"].is_unique
+    assert index.groupby("group")["split"].nunique().eq(1).all()
+    assert index["split"].value_counts().to_dict() == {"train": 4, "val": 2, "test": 2}
+    assert all((root / path).is_file() for path in index["path"])
+    pd.testing.assert_frame_equal(index, build_index(root))
+
+
+def test_split_is_stable_across_cameras_and_machines():
+    assert group_id("C47P8thinOriginalOlympusCX21_IMG_cell_1.png") == "C47"
+    assert group_id("C47P8thin_Original_Motic_IMG_cell_2.png") == "C47"
+    assert [group_split(g) for g in ("C101", "C100", "C109")] == ["train", "val", "test"]
+
+
+def test_invalid_input(tmp_path, root):
+    with pytest.raises(FileNotFoundError, match="Parasitized"):
+        build_index(tmp_path / "missing")
+    (root / "Uninfected" / "unknown.png").touch()
+    with pytest.raises(ValueError, match="unknown.png"):
+        build_index(root)
+    black = tmp_path / "black.png"
+    Image.new("RGB", (2, 2)).save(black)
+    with pytest.raises(ValueError, match="фон"):
+        load_cell(black)
+
+
+def test_rgb_and_mask(root):
+    cell = load_cell(root / build_index(root).iloc[0]["path"])
+    assert cell.rgb.shape == (2, 3, 3)
+    assert cell.rgb.dtype == "uint8"
+    assert cell.rgb[cell.mask].tolist() == [[160, 30, 90]]
+
+
+def test_features_exclude_background(root):
+    cell = load_cell(root / build_index(root).iloc[0]["path"])
+    assert extract_features(cell) == {"mean_red": 160.0, "mean_green": 30.0, "mean_blue": 90.0}
+
+
+def test_rejects_missing_or_inconsistent_features(root):
+    index = build_index(root)
+    with pytest.raises(ValueError, match="Пустой набор"):
+        extract_table(root, index, lambda cell: {})
+    with pytest.raises(ValueError, match="значение"):
+        extract_table(root, index, lambda cell: {"x": float("nan")})
+    records = iter([{"x": 1.0}, {"y": 2.0}])
+    with pytest.raises(ValueError, match="набор признаков"):
+        extract_table(root, index, lambda cell: next(records))
+
+
+@pytest.mark.parametrize(("extra_args", "per_class"), [([], 2), (["--limit", "1"], 1)])
+def test_export_training_features(root, tmp_path, extra_args, per_class):
+    output = tmp_path / "artifacts" / "features.csv"
+    main(["--data", str(root), "--features", str(output), *extra_args])
+    train = pd.read_csv(output)
+    assert train["target"].value_counts().to_dict() == {0: per_class, 1: per_class}
+    assert train["split"].eq("train").all()
+    assert train["mean_red"].eq(160.0).all()
+    assert train["mean_green"].eq(30.0).all()
+    assert train["mean_blue"].eq(90.0).all()
