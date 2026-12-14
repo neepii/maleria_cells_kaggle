@@ -1,6 +1,6 @@
 # Классификация изображений эритроцитов
 
-Python-пакет для работы с [Malaria Cell Images Dataset](https://www.kaggle.com/datasets/iarunava/cell-images-for-detecting-malaria/data).
+Python-пакет для работы с [Malaria Cell Images Dataset](https://www.kaggle.com/datasets/hasanalmuazzaz/malaria-cell-images-corrected).
 Набор содержит изображения отдельных эритроцитов двух классов —
 `Uninfected` (0) и `Parasitized` (1).
 
@@ -50,10 +50,10 @@ uv run python -m malaria_cells
 
 | Выборка | Uninfected | Parasitized | Всего |
 | --- | ---: | ---: | ---: |
-| `train` | 9 742 | 9 849 | 19 591 |
-| `val` | 1 983 | 1 860 | 3 843 |
-| `test` | 2 054 | 2 070 | 4 124 |
-| Всего | 13 779 | 13 779 | 27 558 |
+| `train` | 9 226 | 9 361 | 18 587 |
+| `val` | 1 883 | 1 790 | 3 673 |
+| `test` | 1 920 | 1 981 | 3 901 |
+| Всего | 13 029 | 13 132 | 26 161 |
 
 ## Извлечение признаков
 
