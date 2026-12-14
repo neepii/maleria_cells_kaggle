@@ -21,9 +21,13 @@ def single_pixel(rgb: tuple[int, int, int]) -> Cell:
 @pytest.mark.parametrize(
     ("rgb", "purple", "dark", "wide"),
     [
-        ((255, 0, 255), 1.0, 0.0, 1.0),
+        ((200, 0, 200), 1.0, 0.0, 1.0),
         ((75, 0, 130), 1.0, 1.0, 1.0),
-        ((0, 0, 255), 0.0, 0.0, 1.0),
+        ((0, 0, 200), 0.0, 0.0, 1.0),
+        ((255, 0, 255), 0.0, 0.0, 0.0),
+        ((230, 0, 230), 0.0, 0.0, 0.0),
+        ((229, 0, 229), 1.0, 0.0, 1.0),
+        ((0, 0, 255), 0.0, 0.0, 0.0),
         ((255, 0, 0), 0.0, 0.0, 0.0),
         ((0, 255, 0), 0.0, 0.0, 0.0),
         ((255, 255, 255), 0.0, 0.0, 0.0),
@@ -40,14 +44,19 @@ def test_known_colors(rgb, purple, dark, wide):
     )
 
 
+def test_bright_pixels_are_excluded_from_all_features():
+    values = extract(single_pixel((255, 0, 255)))
+    assert all(value == 0.0 for value in values.values())
+
+
 def test_fraction_is_counted_only_inside_the_mask():
-    rgb = np.array([[[255, 0, 255], [255, 0, 255]]], dtype=np.uint8)
+    rgb = np.array([[[200, 0, 200], [200, 0, 200]]], dtype=np.uint8)
     values = extract(Cell(rgb, np.array([[True, False]])))
     assert values["purple_hue_fraction"] == 1.0
 
 
 def test_fraction_is_share_of_masked_pixels():
-    rgb = np.array([[[255, 0, 255], [255, 0, 255], [255, 255, 255], [0, 0, 0]]], dtype=np.uint8)
+    rgb = np.array([[[200, 0, 200], [200, 0, 200], [255, 255, 255], [0, 0, 0]]], dtype=np.uint8)
     values = extract(Cell(rgb, np.ones(rgb.shape[:2], dtype=bool)))
     assert values["purple_hue_fraction"] == pytest.approx(0.5)
 
