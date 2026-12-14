@@ -6,12 +6,14 @@ from skimage.measure import label
 from ..images import Cell
 
 DARK_PURPLE_INTERVAL = (0.006, 0.94)
+BRIGHTNESS_RATIO = 0.85
 
 
 def extract(cell: Cell) -> dict[str, float]:
     """Оцениваем площадь пятен, попадание в интервал и долю крупнейшего пятна."""
     red, green, blue = cell.rgb.transpose(2, 0, 1)
-    spots = cell.mask & (cell.gray <= 0.5) & (red > green) & (blue > green)
+    threshold = BRIGHTNESS_RATIO * np.median(cell.gray[cell.mask])
+    spots = cell.mask & (cell.gray <= threshold) & (red > green) & (blue > green)
     components = label(spots, connectivity=2)
     sizes = np.bincount(components.ravel())[1:]
     area = int(sizes.sum())
