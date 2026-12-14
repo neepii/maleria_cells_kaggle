@@ -13,6 +13,7 @@ class Cell:
     """Исходные цвета RGB и маска всех пикселей, кроме чёрного фона."""
 
     rgb: NDArray[np.uint8]
+    hsv: NDArray[np.uint8]
     mask: NDArray[np.bool_]
 
 
@@ -20,7 +21,8 @@ def load_cell(path: Path) -> Cell:
     """Сохраняем размер изображения, чтобы не исказить геометрию и текстуру."""
     with Image.open(path) as image:
         rgb = np.asarray(image.convert("RGB"))
+        hsv = np.asarray(image.convert("HSV"))
     mask = np.any(rgb != 0, axis=2)
     if not mask.any():
         raise ValueError(f"На изображении {path} только чёрный фон")
-    return Cell(rgb, mask)
+    return Cell(rgb, hsv, mask)

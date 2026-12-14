@@ -12,6 +12,9 @@ dependencies = [
     "scikit-learn>=1.6",
     "scipy>=1.14",
     "matplotlib>=3.9",
+    "numba>=0.68.1",
+    "joblib>=1.6.0",
+    "statsmodels>=0.15.0",
 ]
 
 [dependency-groups]
