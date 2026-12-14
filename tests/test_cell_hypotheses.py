@@ -12,5 +12,5 @@ def test_single_purple_pixel_in_feature_table(tmp_path):
     row = table.iloc[0]
     assert row["brightness_asymmetry"] == 0
     assert row["solidity"] == row["circularity"] == 1
-    assert row["dark_purple_fraction"] == row["largest_spot_share"] == 1
+    assert row["dark_purple_fraction"] == row["largest_spot_share"] == 0
     assert row["dark_purple_in_range"] == 0

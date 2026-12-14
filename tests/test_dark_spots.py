@@ -7,19 +7,27 @@ from malaria_cells.images import Cell
 PURPLE = (100, 40, 120)
 
 
-def test_spot_mask_includes_half_brightness():
-    # У первого пикселя яркость ровно 0,5, у второго чуть выше.
-    rgb = np.array([[(124, 117, 242), (125, 117, 242)]], dtype=np.uint8)
-    assert extract(Cell(rgb, rgb.any(axis=2)))["dark_purple_fraction"] == 0.5
+@pytest.mark.parametrize("scale", [1, 2])
+def test_spots_relative_to_cell_brightness_ignore_padding(scale):
+    rgb = np.full((1, 5, 3), (120, 100, 120), dtype=np.uint8)
+    rgb[0, 0] = (100, 70, 100)
+    rgb[0, 1] = (110, 90, 110)
+    rgb = np.pad(rgb * scale, ((0, 0), (0, 6), (0, 0)))
+    assert extract(Cell(rgb, rgb.any(axis=2)))["dark_purple_fraction"] == 1 / 5
+
+
+def test_uniform_purple_cell_has_no_dark_spots():
+    rgb = np.full((5, 5, 3), PURPLE, dtype=np.uint8)
+    assert extract(Cell(rgb, rgb.any(axis=2)))["dark_purple_fraction"] == 0
 
 
 def test_spot_fraction_counts_only_dark_purple_inside_the_cell():
     rgb = np.array(
-        [[PURPLE, (230, 190, 240), (60, 60, 90), (90, 60, 60), (0, 0, 0)]],
+        [[PURPLE, (230, 190, 240), (60, 60, 90), (90, 60, 60), (0, 0, 0)] + [(200, 200, 200)] * 3],
         dtype=np.uint8,
     )
     features = extract(Cell(rgb, rgb.any(axis=2)))
-    assert features["dark_purple_fraction"] == 1 / 4
+    assert features["dark_purple_fraction"] == 1 / 7
 
 
 @pytest.mark.parametrize(
@@ -35,10 +43,8 @@ def test_largest_spot_share_measures_clustering_at_equal_area(spots, share):
     assert features["largest_spot_share"] == share
 
 
-@pytest.mark.parametrize(
-    ("area", "expected"), [(0, 0), (2, 0), (3, 1), (470, 1), (471, 0), (500, 0)]
-)
-def test_dark_purple_interval_includes_both_endpoints(area, expected):
+@pytest.mark.parametrize(("area", "expected"), [(0, 0), (2, 0), (3, 1), (4, 1), (250, 1)])
+def test_dark_purple_interval_includes_lower_endpoint(area, expected):
     rgb = np.full((20, 25, 3), 200, dtype=np.uint8)
     rgb.reshape(-1, 3)[:area] = PURPLE
     features = extract(Cell(rgb, rgb.any(axis=2)))
