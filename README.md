@@ -69,8 +69,14 @@ uv run python -m malaria_cells --features artifacts/train.csv
 
 В CSV попадают признаки всех подключённых гипотез. Базовый модуль
 [`rgb.py`](src/malaria_cells/hypotheses/rgb.py) вычисляет `mean_red`,
-`mean_green` и `mean_blue` по пикселям клетки. Маска исключает чисто чёрный
-фон и сохраняет размер изображения. Служебные столбцы `path`, `target`,
+`mean_green` и `mean_blue` по пикселям клетки. Также вычисляются средняя
+яркость `mean_brightness`, RMS-контраст `rms_contrast`, центральное
+просветление `central_pallor` и флаг возможности его измерения
+`central_pallor_valid`. Определения, ограничения и порядок проверки описаны
+в [методике исследования гипотез](docs/hypotheses.md).
+
+Маска исключает чисто чёрный фон и сохраняет размер изображения.
+Служебные столбцы `path`, `target`,
 `group`, `split` исключайте из входных признаков модели.
 
 ### Пример на Python
