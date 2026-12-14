@@ -110,6 +110,8 @@ uv run python -m malaria_cells --features artifacts/train.csv
 [`rgb.py`](src/malaria_cells/hypotheses/rgb.py) вычисляет `mean_red`,
 `mean_green` и `mean_blue` по пикселям клетки. Ещё три модуля вычисляют
 среднюю яркость, разность яркости центра и периферии и RMS-контраст.
+Признаки энтропии, LBP и фиолетового оттенка описаны в
+[`docs/texture_color_hypotheses.md`](docs/texture_color_hypotheses.md).
 
 Маска исключает чисто чёрный фон и сохраняет размер изображения.
 Служебные столбцы `path`, `target`, `group`, `split` исключайте
