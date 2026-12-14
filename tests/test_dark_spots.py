@@ -31,16 +31,28 @@ def test_spot_fraction_counts_only_dark_purple_inside_the_cell():
 
 
 @pytest.mark.parametrize(
-    ("spots", "share"),
-    [([], 0), ([(0, 0), (1, 1), (2, 2)], 1), ([(0, 0), (1, 1), (3, 3)], 2 / 3)],
+    ("spots", "density"),
+    [
+        ([], 0),
+        ([(1, 1)], 0),
+        ([(0, 0), (0, 3), (3, 0), (3, 3)], 0),
+        ([(0, 0), (1, 1)], 1 / 8),
+        ([(0, 1), (1, 0)], 1 / 8),
+        ([(0, 0), (0, 1), (3, 3)], 2 / 24),
+        ([(0, 0), (0, 1), (0, 2), (0, 3)], 1.5 / 8),
+        ([(0, 0), (0, 1), (1, 0), (1, 1)], 3 / 8),
+    ],
 )
-def test_largest_spot_share_measures_clustering_at_equal_area(spots, share):
+def test_local_density_counts_eight_neighbors_without_self(spots, density):
     rgb = np.full((4, 4, 3), 200, dtype=np.uint8)
     for point in spots:
         rgb[point] = PURPLE
     features = extract(Cell(rgb, rgb.any(axis=2)))
-    assert features["dark_purple_fraction"] == len(spots) / 16
-    assert features["largest_spot_share"] == share
+    assert features == {
+        "dark_purple_fraction": len(spots) / 16,
+        "dark_purple_in_range": float(bool(spots)),
+        "local_density": density,
+    }
 
 
 @pytest.mark.parametrize(("area", "expected"), [(0, 0), (2, 0), (3, 1), (4, 1), (250, 1)])
