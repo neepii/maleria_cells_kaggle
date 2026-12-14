@@ -18,6 +18,19 @@ def test_rgb_can_run_independently(cell):
     assert rgb.extract(cell) == {"mean_red": 150, "mean_green": 90, "mean_blue": 180}
 
 
+def test_all_features_preserve_read_only_cell(cell):
+    before_rgb, before_mask = cell.rgb.copy(), cell.mask.copy()
+    cell.rgb.setflags(write=False)
+    cell.mask.setflags(write=False)
+    values = features.extract_features(cell)
+    assert values["mean_brightness"] > 0
+    assert values["rms_contrast"] == 0
+    assert values["central_pallor_valid"] == 0
+    assert all(np.isfinite(value) for value in values.values())
+    np.testing.assert_array_equal(cell.rgb, before_rgb)
+    np.testing.assert_array_equal(cell.mask, before_mask)
+
+
 @pytest.fixture
 def modules(tmp_path, monkeypatch):
     monkeypatch.setattr(hypotheses, "__path__", [*hypotheses.__path__, str(tmp_path)])
