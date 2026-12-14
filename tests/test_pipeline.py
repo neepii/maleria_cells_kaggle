@@ -121,3 +121,9 @@ def test_export_training_features(root, tmp_path, extra_args, per_class):
     assert train["mean_red"].eq(160.0).all()
     assert train["mean_green"].eq(30.0).all()
     assert train["mean_blue"].eq(90.0).all()
+    assert train["mean_brightness"].tolist() == pytest.approx(
+        [(0.2125 * 160 + 0.7154 * 30 + 0.0721 * 90) / 255] * len(train)
+    )
+    assert train["rms_contrast"].eq(0.0).all()
+    assert train["central_pallor"].eq(0.0).all()
+    assert train["central_pallor_valid"].eq(0.0).all()
