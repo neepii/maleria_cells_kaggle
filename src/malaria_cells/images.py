@@ -1,11 +1,13 @@
 """Загрузка изображений и выделение клеток на чёрном фоне."""
 
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
+from skimage.color import rgb2gray
 
 
 @dataclass(frozen=True)
@@ -15,6 +17,11 @@ class Cell:
     rgb: NDArray[np.uint8]
     hsv: NDArray[np.uint8]
     mask: NDArray[np.bool_]
+
+    @cached_property
+    def gray(self) -> NDArray[np.float64]:
+        """Яркость от 0 до 1. Все гипотезы используют один расчёт на клетку."""
+        return rgb2gray(self.rgb)
 
 
 def load_cell(path: Path) -> Cell:

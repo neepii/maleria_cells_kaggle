@@ -24,6 +24,7 @@ def test_all_features_preserve_read_only_cell(cell):
     before_rgb, before_mask = cell.rgb.copy(), cell.mask.copy()
     cell.rgb.setflags(write=False)
     cell.mask.setflags(write=False)
+    cell.gray.setflags(write=False)
     values = features.extract_features(cell)
     assert values["mean_brightness"] > 0
     assert values["rms_contrast"] == 0

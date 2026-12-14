@@ -4,7 +4,6 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt
 
 from ..images import Cell
-from ._brightness import brightness
 
 CORE_DEPTH_FRACTION = 0.5
 
@@ -17,7 +16,7 @@ def extract(cell: Cell) -> dict[str, float]:
     if not core.any() or not periphery.any():
         return {"central_pallor": 0.0, "central_pallor_valid": 0.0}
 
-    gray = brightness(cell)
+    gray = cell.gray
     return {
         "central_pallor": float(gray[core].mean() - gray[periphery].mean()),
         "central_pallor_valid": 1.0,
