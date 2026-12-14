@@ -1,6 +1,6 @@
-from ..images import Cell
 import numpy as np
-import scipy.stats as stats
+
+from ..images import Cell
 
 
 def extract(cell: Cell) -> dict[str, float]:
