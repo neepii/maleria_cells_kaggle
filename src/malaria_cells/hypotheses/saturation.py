@@ -8,6 +8,7 @@ def extract(cell: Cell) -> dict[str, float]:
     _max = np.max(data)
     median = np.nanmedian(data)
     mad = np.median(np.abs(data - median))
+    _std = np.max(np.std(data, ddof=1))
 
     mad = np.where(mad == 0, 1e-9, mad)
 
@@ -18,4 +19,5 @@ def extract(cell: Cell) -> dict[str, float]:
     return {
         "max_saturation": float(_max),
         "zscore_saturation": float(_zscore),
+        "stddev_saturation": float(_std),
     }
