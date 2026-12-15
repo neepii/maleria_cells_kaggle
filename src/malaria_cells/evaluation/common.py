@@ -1,30 +1,33 @@
+"""Подготовка выборок признаков для оценки гипотез."""
+
+from functools import cache
 from pathlib import Path
 
 import numpy as np
-from joblib import Parallel, delayed
+import pandas as pd
 
 from malaria_cells.dataset import LABELS, build_index, find_root
-from malaria_cells.features import extract_features
-from malaria_cells.images import load_cell
+from malaria_cells.features import extract_table
+
+DATA_DIR = Path("data/raw")
 
 
-def create_samples(value) -> tuple[list[float], list[float]]:
-    """Подготовливает выборку с определённым признаком"""
-    root = find_root(Path("data/raw"))
-    index = build_index(root)
-    samples = index[index["split"] == "train"]
-    paths = (root / samples["path"]).to_numpy()
-    is_parasitized = (samples["target"] == LABELS["Parasitized"]).to_numpy()
+@cache
+def split_features(split: str = "train", data: Path = DATA_DIR) -> tuple[pd.DataFrame, pd.Series]:
+    """Считает признаки один раз для выбранной части набора вместе с метками классов."""
+    root = find_root(data)
+    samples = build_index(root)
+    samples = samples[samples["split"] == split]
+    return extract_table(root, samples), samples["target"]
 
-    def extract_value(path):
-        cell = load_cell(path)
-        return extract_features(cell)[value]
 
-    values = np.asarray(
-        Parallel(n_jobs=-1)(delayed(extract_value)(path) for path in paths),
-        dtype=float,
-    )
-
-    parasitized = values[is_parasitized]
-    uninfected = values[~is_parasitized]
-    return parasitized, uninfected
+def create_samples(
+    feature: str,
+    split: str = "train",
+    data: Path = DATA_DIR,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Делит значения признака на выборки заражённых и незаражённых клеток."""
+    features, target = split_features(split, data)
+    values = features[feature].to_numpy(dtype=float)
+    is_parasitized = (target == LABELS["Parasitized"]).to_numpy()
+    return values[is_parasitized], values[~is_parasitized]
