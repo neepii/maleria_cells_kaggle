@@ -9,6 +9,7 @@ from pathlib import Path
 from pkgutil import iter_modules
 
 import pandas as pd
+from joblib import Parallel, delayed
 
 from . import hypotheses
 from .dataset import INDEX_COLUMNS
@@ -49,22 +50,40 @@ def extract_features(cell: Cell) -> dict[str, float]:
     return features
 
 
+def _extract_row(root: Path, path: str, extract: Extractor) -> dict[str, float]:
+    """Считает признаки одной клетки, чтобы это можно было делать в пуле процессов."""
+    values = extract(load_cell(root / path))
+    if not values:
+        raise ValueError(f"Пустой набор признаков для {path}")
+    if not all(isinstance(v, Real) and isfinite(v) for v in values.values()):
+        raise ValueError(f"Некорректное значение признака для {path}")
+    return values
+
+
 def extract_table(
     root: Path,
     samples: pd.DataFrame,
     extract: Extractor = extract_features,
+    n_jobs: int = -1,
 ) -> pd.DataFrame:
-    """Вычисляет признаки для заданных строк, сохраняя их индексы."""
+    """Вычисляет признаки для заданных строк, сохраняя их индексы и порядок.
+
+    В пуле процессов считаем только встроенный набор признаков: своя функция
+    ``extract`` может хранить состояние между клетками и должна видеть одни и те же
+    объекты, поэтому такие вызовы остаются в текущем процессе.
+    """
     if samples.empty:
         raise ValueError("В выбранной части набора нет изображений")
+    paths = samples["path"].tolist()
+    if extract is extract_features:
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(_extract_row)(root, path, extract) for path in paths
+        )
+    else:
+        results = (_extract_row(root, path, extract) for path in paths)
     records = []
-    for path in samples["path"]:
-        values = extract(load_cell(root / path))
-        if not values:
-            raise ValueError(f"Пустой набор признаков для {path}")
+    for path, values in zip(paths, results, strict=True):
         if records and records[0].keys() != values.keys():
             raise ValueError(f"Изменился набор признаков для {path}")
-        if not all(isinstance(v, Real) and isfinite(v) for v in values.values()):
-            raise ValueError(f"Некорректное значение признака для {path}")
         records.append(values)
     return pd.DataFrame(records, index=samples.index)
