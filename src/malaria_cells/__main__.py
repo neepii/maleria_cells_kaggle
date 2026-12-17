@@ -1,4 +1,4 @@
-"""Проверка набора, извлечение признаков и сравнение классов."""
+"""Проверка набора, признаки клеток, сравнение классов и прогноз."""
 
 import argparse
 from pathlib import Path
@@ -7,6 +7,8 @@ import pandas as pd
 
 from .dataset import LABELS, SPLITS, build_index, find_root
 from .features import extract_table
+
+DEFAULT_MODEL = Path("artifacts/random_forest.joblib")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -33,6 +35,16 @@ def main(argv: list[str] | None = None) -> None:
         "--data", type=Path, default=argparse.SUPPRESS, help="Каталог с данными"
     )
     statistics.add_argument("--split", choices=("train", "val"), default="train")
+    train_parser = commands.add_parser("train", help="Обучить модель и оценить её на val")
+    train_parser.add_argument(
+        "--data", type=Path, default=argparse.SUPPRESS, help="Каталог с данными"
+    )
+    predict_parser = commands.add_parser("predict", help="Определить класс клетки")
+    predict_parser.add_argument("image", type=Path, help="Изображение клетки")
+    for command in (train_parser, predict_parser):
+        command.add_argument(
+            "--model", type=Path, default=DEFAULT_MODEL, help=f"Файл модели ({DEFAULT_MODEL})"
+        )
     args = parser.parse_args(argv)
     if args.command and (args.features or args.limit is not None):
         parser.error("--features и --limit применяются только при выгрузке признаков")
@@ -40,6 +52,25 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("Для --limit укажите положительное число и путь к файлу через --features")
 
     try:
+        if args.command == "train":
+            from .classifier import train
+
+            metrics, matrix = train(args.data, args.model)
+            for name, value in metrics.items():
+                print(f"val {name} = {value:.4f}")
+            print("Матрица ошибок (строки — факт, столбцы — прогноз, порядок 0, 1)")
+            print(matrix)
+            print(f"Модель сохранена в {args.model}")
+            return
+        if args.command == "predict":
+            from .classifier import predict
+
+            probabilities = predict(args.model, args.image)
+            for label, probability in probabilities.items():
+                print(f"{label} = {probability:.6f}")
+            print(f"Класс {max(probabilities, key=probabilities.get)}")
+            return
+
         root = find_root(args.data)
         index = build_index(root)
         if args.command == "statistics":
@@ -57,13 +88,13 @@ def main(argv: list[str] | None = None) -> None:
         if args.features is None:
             return
 
-        train = index[index["split"] == "train"]
+        training = index[index["split"] == "train"]
         if args.limit:
-            train = train.groupby("target").head(args.limit)
-        features = extract_table(root, train)
+            training = training.groupby("target").head(args.limit)
+        features = extract_table(root, training)
         args.features.parent.mkdir(parents=True, exist_ok=True)
-        train.join(features).to_csv(args.features, index=False)
-        print(f"Сохранено строк {len(train)} в {args.features}")
+        training.join(features).to_csv(args.features, index=False)
+        print(f"Сохранено строк {len(training)} в {args.features}")
     except (OSError, ValueError) as error:
         parser.exit(1, f"Ошибка: {error}\n")
 
