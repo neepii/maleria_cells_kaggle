@@ -1,6 +1,7 @@
 """Обучение случайного леса и прогноз для отдельной клетки."""
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import numpy as np
@@ -46,7 +47,10 @@ def train(data: Path, output: Path) -> tuple[dict[str, float], np.ndarray]:
         "ROC-AUC": roc_auc_score(actual, probabilities[:, 1]),
     }
     output.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, output, compress=3)
+    with TemporaryDirectory(dir=output.parent) as folder:
+        temporary = Path(folder) / output.name
+        joblib.dump(model, temporary, compress=3)
+        temporary.replace(output)
     return metrics, confusion_matrix(actual, predicted)
 
 

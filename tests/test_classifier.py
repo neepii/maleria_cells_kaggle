@@ -62,3 +62,17 @@ def test_missing_class(data, group, split):
     (data / "Parasitized" / f"{group}_{split}.png").unlink()
     with pytest.raises(ValueError, match=split):
         train(data, data / "model.joblib")
+
+
+def test_failed_save_keeps_previous_model(data, monkeypatch):
+    path = data / "model.joblib"
+    path.write_bytes(b"original")
+
+    def failed_dump(model, destination, compress):
+        destination.write_bytes(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(joblib, "dump", failed_dump)
+    with pytest.raises(OSError, match="disk full"):
+        train(data, path)
+    assert path.read_bytes() == b"original"
