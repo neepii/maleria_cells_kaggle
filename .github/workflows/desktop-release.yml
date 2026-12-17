@@ -3,24 +3,50 @@ name: Build desktop releases
 on:
   workflow_dispatch:
     inputs:
-      model_tag:
-        description: Release tag containing random_forest.joblib
-        required: true
+      release_tag:
+        description: Existing release tag to upload builds to (leave blank for Actions artifacts only)
+        required: false
         type: string
-      model_sha256:
-        description: SHA-256 SHA-256 checksum of the trusted model (64 hex digits)
-        required: true
-        type: string
-      attach_to_release:
-        description: Attach both builds to the release specified by model_tag
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install training dependencies
+        run: |
+          python -m pip install uv==0.13.15
+          uv sync --locked --no-dev
+      - name: Download and verify the Kaggle dataset
+        run: |
+          curl --fail --location --retry 3 --output cells.zip \
+            'https://www.kaggle.com/api/v1/datasets/download/hasanalmuazzaz/malaria-cell-images-corrected?datasetVersionNumber=1'
+          echo '94f0285c71bcb1820d06cee056e18dd27b28b3b320b2c30cb54eeae466ebecbb  cells.zip' | sha256sum -c -
+          python -m zipfile -e cells.zip data/raw
+      - name: Train the random forest and evaluate it on the validation split
+        run: |
+          uv run --locked --no-dev python -m malaria_cells train --model artifacts/release/random_forest.joblib
+          cd artifacts/release
+          sha256sum random_forest.joblib > random_forest.joblib.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: artifacts/release/random_forest.joblib*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   package:
+    needs: train
     strategy:
       fail-fast: false
       matrix:
@@ -51,17 +77,13 @@ jobs:
           python -m pip install uv==0.13.15
           uv sync --locked
           uv run --locked pytest -q
-      - name: Download and verify the model from a release in this repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MODEL_TAG: ${{ inputs.model_tag }}
-          MODEL_SHA256: ${{ inputs.model_sha256 }}
-        run: |
-          [[ "$MODEL_TAG" =~ ^[[:alnum:]][[:alnum:]_.-]*$ ]]
-          [[ "$MODEL_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
-          gh release download "$MODEL_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern random_forest.joblib --dir artifacts/release
-          printf '%s  %s\n' "$MODEL_SHA256" artifacts/release/random_forest.joblib | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+          path: artifacts/release
+      - name: Verify the trained model
+        working-directory: artifacts/release
+        run: sha256sum -c random_forest.joblib.sha256
       - name: Build the Linux archive and test it on a virtual X11 display
         if: runner.os == 'Linux'
         run: |
@@ -101,7 +123,7 @@ jobs:
 
   attach:
     needs: package
-    if: inputs.attach_to_release
+    if: inputs.release_tag != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -113,7 +135,7 @@ jobs:
       - name: Attach verified archives and checksums to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          MODEL_TAG: ${{ inputs.model_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           sha256sum -c MalariaCells-*.sha256
-          gh release upload "$MODEL_TAG" --repo "$GITHUB_REPOSITORY" MalariaCells-*
+          gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" MalariaCells-*
