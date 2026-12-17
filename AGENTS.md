@@ -1,7 +1,7 @@
 # О проекте
 
 `malaria_cells` — Python-пакет для бинарной классификации изображений
-эритроцитов из [набора Kaggle](https://www.kaggle.com/datasets/iarunava/cell-images-for-detecting-malaria/data).
+эритроцитов из [набора Kaggle](https://www.kaggle.com/datasets/hasanalmuazzaz/malaria-cell-images-corrected).
 Цель проекта — по изображению одной клетки оценивать вероятности классов
 `Uninfected` (0) и `Parasitized` (1).
 
