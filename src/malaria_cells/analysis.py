@@ -3,7 +3,30 @@
 import numpy as np
 import pandas as pd
 
-HYPOTHESES = {"mean_brightness": -1, "central_pallor": -1, "rms_contrast": 1}
+HYPOTHESES = {"mean_brightness": -1, "center_periphery_difference": -1, "rms_contrast": 1}
+
+
+def _paired_summary(data, feature, direction, n_resamples, seed):
+    means = data.groupby(["group", "target"])[feature].mean().unstack()
+    pairs = means.reindex(columns=[0, 1]).dropna()
+    differences = (pairs[1] - pairs[0]).to_numpy()
+    row = {
+        "paired_groups": len(pairs),
+        "paired_expected": int((direction * differences > 0).sum()),
+        "paired_opposite": int((direction * differences < 0).sum()),
+        "paired_zero": int((differences == 0).sum()),
+        "paired_median": float(np.median(differences)) if len(pairs) else float("nan"),
+        "paired_ci_low": float("nan"),
+        "paired_ci_high": float("nan"),
+    }
+    if len(pairs) >= 2:
+        samples = np.random.default_rng(seed).choice(
+            differences, size=(n_resamples, len(pairs)), replace=True
+        )
+        tail = 0.05 / (2 * len(HYPOTHESES))
+        low, high = np.quantile(np.median(samples, axis=1), [tail, 1 - tail])
+        row.update(paired_ci_low=float(low), paired_ci_high=float(high))
+    return row
 
 
 def _bootstrap_difference(data, feature, n_resamples, seed):
@@ -33,11 +56,13 @@ def summarize_hypotheses(
     Все клетки выбранной группы получают один и тот же bootstrap-вес,
     включая случай, когда в группе представлены оба класса. Интервалы
     приближённые; при малом числе групп их надёжность ограничена.
-    Для просветления используются только строки с флагом валидности 1.
+    Для разности центр−периферия используются строки с флагом пригодности 1.
+    paired_* описывают медиану разностей средних внутри групп с обоими классами;
+    поправка на три показателя применяется к этому семейству отдельно.
     """
     if n_resamples < 100:
         raise ValueError("Для bootstrap нужно как минимум 100 повторов")
-    required = ["target", "group", *HYPOTHESES, "central_pallor_valid"]
+    required = ["target", "group", *HYPOTHESES, "center_periphery_valid"]
     missing = set(required) - set(table.columns)
     if missing:
         raise ValueError(f"Не хватает столбцов: {', '.join(sorted(missing))}")
@@ -45,14 +70,18 @@ def summarize_hypotheses(
         raise ValueError("В таблице есть пропущенные значения")
     if set(table["target"]) != {0, 1}:
         raise ValueError("Нужны оба класса с метками 0 и 1")
-    if not table["central_pallor_valid"].isin([0, 1]).all():
-        raise ValueError("Флаг central_pallor_valid должен быть 0 или 1")
+    if not table["center_periphery_valid"].isin([0, 1]).all():
+        raise ValueError("Флаг center_periphery_valid должен быть 0 или 1")
     if not np.isfinite(table[list(HYPOTHESES)].to_numpy(dtype=float)).all():
         raise ValueError("Признаки должны содержать конечные числа")
 
     rows = []
     for feature, direction in HYPOTHESES.items():
-        data = table if feature != "central_pallor" else table[table["central_pallor_valid"] == 1]
+        data = (
+            table
+            if feature != "center_periphery_difference"
+            else table[table["center_periphery_valid"] == 1]
+        )
         row = {"feature": feature, "expected_sign": direction}
         for target in (0, 1):
             samples = data[data["target"] == target]
@@ -61,6 +90,7 @@ def summarize_hypotheses(
             row[f"mean_{target}"] = samples[feature].mean()
             row[f"median_{target}"] = samples[feature].median()
         row["difference"] = row["mean_1"] - row["mean_0"]
+        row.update(_paired_summary(data, feature, direction, n_resamples, seed))
         row.update(ci_low=float("nan"), ci_high=float("nan"), bootstrap_valid=0)
         row["outcome"] = "Недостаточно групп"
         if min(row["groups_0"], row["groups_1"]) >= 2:

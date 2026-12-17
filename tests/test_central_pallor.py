@@ -16,8 +16,8 @@ def square_cell(center: int, periphery: int) -> Cell:
 @pytest.mark.parametrize(("center", "periphery"), [(200, 100), (100, 200), (128, 128)])
 def test_known_center_and_periphery(center, periphery):
     assert extract(square_cell(center, periphery)) == {
-        "central_pallor": pytest.approx((center - periphery) / 255),
-        "central_pallor_valid": 1.0,
+        "center_periphery_difference": pytest.approx((center - periphery) / 255),
+        "center_periphery_valid": 1.0,
     }
 
 
@@ -42,4 +42,4 @@ def test_quarter_turn_does_not_change_pallor():
 @pytest.mark.parametrize("shape", [(1, 1), (1, 5), (5, 1)])
 def test_cell_without_separate_regions_is_marked_invalid(shape):
     cell = Cell(np.full((*shape, 3), 128, dtype=np.uint8), np.ones(shape, dtype=bool))
-    assert extract(cell) == {"central_pallor": 0.0, "central_pallor_valid": 0.0}
+    assert extract(cell) == {"center_periphery_difference": 0.0, "center_periphery_valid": 0.0}

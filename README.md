@@ -24,9 +24,14 @@ uv run --group notebooks jupyter lab
 ```
 
 Ноутбук [`notebooks/brightness_hypotheses.ipynb`](notebooks/brightness_hypotheses.ipynb)
-проверяет три гипотезы о яркости на `train`: показывает области клетки,
-распределения признаков и разности средних с интервалами по группам.
-Определения признаков и метод проверки — в [методике](docs/hypotheses.md).
+проверяет три показателя яркости на `train` и `val`: показывает области клетки,
+распределения, сравнения внутри групп и качество моделей на разных наборах признаков.
+Определения признаков и метод проверки — в [методике](docs/hypotheses.md),
+результаты — в [описании PR](docs/PR_DESCRIPTION.md). Полный расчёт без Jupyter:
+
+```sh
+uv run --locked python -m malaria_cells.validate_brightness
+```
 
 ## Данные
 
@@ -104,7 +109,7 @@ uv run python -m malaria_cells --features artifacts/train.csv
 В CSV попадают признаки всех подключённых гипотез. Базовый модуль
 [`rgb.py`](src/malaria_cells/hypotheses/rgb.py) вычисляет `mean_red`,
 `mean_green` и `mean_blue` по пикселям клетки. Ещё три модуля вычисляют
-среднюю яркость, центральное просветление и RMS-контраст.
+среднюю яркость, разность яркости центра и периферии и RMS-контраст.
 
 Маска исключает чисто чёрный фон и сохраняет размер изображения.
 Служебные столбцы `path`, `target`, `group`, `split` исключайте

@@ -19,6 +19,11 @@ class Cell:
     mask: NDArray[np.bool_]
 
     @cached_property
+    def hsv(self) -> NDArray[np.uint8]:
+        """HSV в шкале Pillow 0…255, без изменения конструктора Cell(rgb, mask)."""
+        return np.asarray(Image.fromarray(self.rgb).convert("HSV"))
+
+    @cached_property
     def gray(self) -> NDArray[np.float64]:
         """Яркость от 0 до 1. Все гипотезы используют один расчёт на клетку."""
         return rgb2gray(self.rgb)
