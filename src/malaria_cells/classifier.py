@@ -1,0 +1,61 @@
+"""Обучение случайного леса и прогноз для отдельной клетки."""
+
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+
+from .dataset import LABELS, build_index, find_root
+from .features import extract_table
+
+
+def train(data: Path, output: Path) -> tuple[dict[str, float], np.ndarray]:
+    """Обучает лес на train и возвращает метрики на val."""
+    root = find_root(data)
+    index = build_index(root)
+    training = index[index["split"] == "train"]
+    validation = index[index["split"] == "val"]
+    for split, samples in (("train", training), ("val", validation)):
+        if set(samples["target"]) != set(LABELS.values()):
+            raise ValueError(f"Для {split} нужны изображения обоих классов")
+
+    # В таблицу признаков не входят служебные столбцы индекса.
+    samples = pd.concat([training, validation])
+    features = extract_table(root, samples)
+    model = RandomForestClassifier(n_estimators=300, random_state=42, n_jobs=-1)
+    model.fit(features.loc[training.index], training["target"])
+
+    actual = validation["target"]
+    probabilities = model.predict_proba(features.loc[validation.index])
+    predicted = model.classes_[probabilities.argmax(axis=1)]
+    metrics = {
+        "Accuracy": accuracy_score(actual, predicted),
+        "Precision": precision_score(actual, predicted, zero_division=0),
+        "Recall": recall_score(actual, predicted),
+        "F1": f1_score(actual, predicted),
+        "ROC-AUC": roc_auc_score(actual, probabilities[:, 1]),
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output, compress=3)
+    return metrics, confusion_matrix(actual, predicted)
+
+
+def predict(model_path: Path, image: Path) -> dict[str, float]:
+    """Возвращает вероятности классов в порядке их числовых меток."""
+    model = joblib.load(model_path)
+    features = extract_table(image.parent, pd.DataFrame({"path": [image.name]}))
+    expected = model.feature_names_in_
+    if set(features.columns) != set(expected):
+        raise ValueError("Набор признаков изменился. Заново обучите модель командой train.")
+    probabilities = model.predict_proba(features.loc[:, expected])[0]
+    return {label: float(probabilities[target]) for label, target in LABELS.items()}
