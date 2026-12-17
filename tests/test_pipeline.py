@@ -40,6 +40,17 @@ def test_statistics(root, tmp_path, monkeypatch, args, split, count):
     assert report["Uninfected_count"].eq(count).all()
     assert report["Parasitized_count"].eq(count).all()
     assert (output / "distributions.pdf").read_bytes().startswith(b"%PDF")
+    markdown = (output / "report.md").read_text(encoding="utf-8")
+    assert f"Выборка `{split}`" in markdown
+    assert f"Всего клеток **{2 * count}**" in markdown
+    assert "](statistics.csv)" in markdown and "](distributions.pdf)" in markdown
+    for page, name in enumerate(report.index, start=1):
+        assert f"### {page}. `{name}`" in markdown
+        assert f"](plots/{page}.png)" in markdown
+        with Image.open(output / "plots" / f"{page}.png") as image:
+            image.verify()
+    if count == 1:
+        assert "—" in markdown and "nan" not in markdown.lower()
 
 
 def test_index_ignores_nested_copy_and_keeps_groups_together(root):

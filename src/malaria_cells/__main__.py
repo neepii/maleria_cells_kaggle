@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> None:
 
             output = Path("artifacts/statistics") / args.split
             write_report(root, index[index["split"] == args.split], output)
-            print(f"Таблица и графики сохранены в {output}")
+            print(f"Отчёт сохранён в {output / 'report.md'}")
             return
 
         counts = pd.crosstab(index["split"], index["target"])

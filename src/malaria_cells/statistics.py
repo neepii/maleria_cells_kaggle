@@ -7,6 +7,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from scipy.stats import false_discovery_control, mannwhitneyu
 
+from ._markdown import render_report
 from .dataset import LABELS
 from .features import extract_table
 
@@ -55,9 +56,11 @@ def summarize(features: pd.DataFrame, target: pd.Series) -> pd.DataFrame:
     return report
 
 
-def _plot(features: pd.DataFrame, target: pd.Series, path: Path) -> None:
-    with PdfPages(path) as pdf:
-        for name, values in features.items():
+def _plot(features: pd.DataFrame, target: pd.Series, output: Path) -> None:
+    plots = output / "plots"
+    plots.mkdir(exist_ok=True)
+    with PdfPages(output / "distributions.pdf") as pdf:
+        for page, (name, values) in enumerate(features.items(), start=1):
             figure = Figure(figsize=(8, 5), layout="constrained")
             axes = figure.subplots()
             for label, code in LABELS.items():
@@ -67,6 +70,7 @@ def _plot(features: pd.DataFrame, target: pd.Series, path: Path) -> None:
             axes.grid(alpha=0.25)
             axes.legend()
             pdf.savefig(figure)
+            figure.savefig(plots / f"{page}.png", dpi=120)
 
 
 def write_report(root: Path, samples: pd.DataFrame, output: Path) -> None:
@@ -76,4 +80,6 @@ def write_report(root: Path, samples: pd.DataFrame, output: Path) -> None:
     report = summarize(features, target)
     output.mkdir(parents=True, exist_ok=True)
     report.to_csv(output / "statistics.csv", index=False)
-    _plot(features, target, output / "distributions.pdf")
+    _plot(features, target, output)
+    markdown = render_report(report, samples["split"].iloc[0])
+    (output / "report.md").write_text(markdown, encoding="utf-8")

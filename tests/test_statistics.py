@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 from sklearn.metrics import roc_auc_score
 
+from malaria_cells._markdown import render_report
 from malaria_cells.statistics import summarize
 
 
@@ -28,6 +29,17 @@ def test_summary_with_ties_and_reversed_direction():
     assert report.loc["constant", "separation_auc"] == 0.5
     assert report.loc["constant", "p_value"] == 1
     assert score["p_bh"] == pytest.approx(1.5 * score["p_value"])
+
+
+def test_markdown_ranks_features_but_keeps_pdf_page_numbers():
+    target = pd.Series([0, 0, 1, 1])
+    features = pd.DataFrame({"constant": 1, "inverse": [4, 3, 2, 1]})
+    report = summarize(features, target)
+    report.loc[1, "p_value"] = 0.0
+    text = render_report(report, "train")
+    assert text.index("| 2 | `inverse` | 3,5 | 1,5 | 0 | 1 |") < text.index("| 1 | `constant`")
+    assert text.index("### 1. `constant`") < text.index("### 2. `inverse`")
+    assert "p = ниже точности расчёта" in text
 
 
 def test_requires_both_classes_and_matching_indices():
