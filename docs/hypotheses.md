@@ -99,7 +99,7 @@ uv run --locked python -m malaria_cells.validate_brightness
 
 [Ноутбук](../notebooks/brightness_hypotheses.ipynb) запускает ту же функцию
 и показывает результаты. Для него установите группу notebooks:
-`uv sync --locked --group notebooks`. Итоги сохранены в [описании PR](PR_DESCRIPTION.md).
+`uv sync --locked --group notebooks`. Итоги сохранены в ноутбуке.
 
 ## Совместимость с другими PR
 
