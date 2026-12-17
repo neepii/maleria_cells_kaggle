@@ -50,14 +50,22 @@ def extract_features(cell: Cell) -> dict[str, float]:
     return features
 
 
+def extract_row(cell: Cell, extract: Extractor = extract_features) -> dict[str, float]:
+    """Проверяет признаки одной клетки при обучении и прогнозе."""
+    values = extract(cell)
+    if not values:
+        raise ValueError("Пустой набор признаков")
+    if not all(isinstance(v, Real) and isfinite(v) for v in values.values()):
+        raise ValueError("Некорректное значение признака")
+    return values
+
+
 def _extract_row(root: Path, path: str, extract: Extractor) -> dict[str, float]:
     """Считает признаки одной клетки, чтобы это можно было делать в пуле процессов."""
-    values = extract(load_cell(root / path))
-    if not values:
-        raise ValueError(f"Пустой набор признаков для {path}")
-    if not all(isinstance(v, Real) and isfinite(v) for v in values.values()):
-        raise ValueError(f"Некорректное значение признака для {path}")
-    return values
+    try:
+        return extract_row(load_cell(root / path), extract)
+    except ValueError as error:
+        raise ValueError(f"{error} ({path})") from error
 
 
 def extract_table(
