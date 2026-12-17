@@ -221,7 +221,7 @@ uv в WSL задайте `export UV_PROJECT_ENVIRONMENT="$PWD/build/venv-linux"`
    репозитория. Вычислите SHA-256 исходного файла командой
    `sha256sum artifacts/release/random_forest.joblib` или в PowerShell
    `Get-FileHash artifacts/release/random_forest.joblib`.
-2. В **Actions → Сборка приложения → Run workflow** выберите тег с кодом,
+2. В **Actions → Build desktop releases → Run workflow** выберите тег с кодом,
    соответствующим модели. Укажите тег релиза с моделью в `model_tag`
    и 64 символа контрольной суммы в `model_sha256`.
 3. Чтобы добавить архивы и файлы `.sha256` к этому же релизу, включите
