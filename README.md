@@ -27,7 +27,7 @@ uv run --group notebooks jupyter lab
 проверяет три показателя яркости на `train` и `val`: показывает области клетки,
 распределения, сравнения внутри групп и качество моделей на разных наборах признаков.
 Определения признаков и метод проверки — в [методике](docs/hypotheses.md),
-результаты — в [описании PR](docs/PR_DESCRIPTION.md). Полный расчёт без Jupyter:
+результаты — в ноутбуке. Полный расчёт без Jupyter:
 
 ```sh
 uv run --locked python -m malaria_cells.validate_brightness
