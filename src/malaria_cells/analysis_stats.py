@@ -124,24 +124,6 @@ def _chi_square_distance(first: np.ndarray, second: np.ndarray) -> float:
     return float(0.5 * np.sum((first - second) ** 2 / denominator))
 
 
-def _jensen_shannon_divergence(first: np.ndarray, second: np.ndarray) -> float:
-    middle = 0.5 * (first + second)
-    terms = np.zeros_like(first)
-    first_mask = first > 0
-    second_mask = second > 0
-    terms[first_mask] += first[first_mask] * np.log2(first[first_mask] / middle[first_mask])
-    terms[second_mask] += second[second_mask] * np.log2(second[second_mask] / middle[second_mask])
-    return float(0.5 * np.sum(terms))
-
-
-def _histogram_distance(first: np.ndarray, second: np.ndarray, metric: str) -> float:
-    if metric == "chi2":
-        return _chi_square_distance(first, second)
-    if metric == "js":
-        return _jensen_shannon_divergence(first, second)
-    raise ValueError("metric должен быть 'chi2' или 'js'")
-
-
 def _lbp_groups(
     table: pd.DataFrame,
     bins: Sequence[str],
@@ -183,24 +165,20 @@ def lbp_permutation_test(
     table: pd.DataFrame,
     bins: Sequence[str],
     *,
-    metric: str = "chi2",
     n_permutations: int = 2000,
     seed: int = 4,
-) -> dict[str, float | int | str]:
+) -> dict[str, float | int]:
     """Проверка различия LBP-гистограмм перестановками меток внутри групп."""
     if n_permutations < 1:
         raise ValueError("n_permutations должен быть положительным")
-    if metric not in {"chi2", "js"}:
-        raise ValueError("metric должен быть 'chi2' или 'js'")
 
     groups, n_cells = _lbp_groups(table, bins)
     observed_distances = []
     for hists, is_parasitized, _ in groups:
         observed_distances.append(
-            _histogram_distance(
+            _chi_square_distance(
                 hists[is_parasitized].mean(axis=0),
                 hists[~is_parasitized].mean(axis=0),
-                metric,
             )
         )
     observed = float(np.mean(observed_distances))
@@ -213,14 +191,13 @@ def lbp_permutation_test(
             order = rng.permutation(len(hists))
             first = hists[order[:n1]].mean(axis=0)
             second = hists[order[n1:]].mean(axis=0)
-            distances.append(_histogram_distance(first, second, metric))
+            distances.append(_chi_square_distance(first, second))
         null[index] = np.mean(distances)
 
     exceedances = int(np.sum(null >= observed - _EPSILON))
     p_value = (1 + exceedances) / (n_permutations + 1)
     null_median = float(np.median(null))
     return {
-        "metric": metric,
         "n_groups": len(groups),
         "n_cells": n_cells,
         "observed": observed,

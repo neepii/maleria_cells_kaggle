@@ -1,6 +1,5 @@
 """Проверки пайплайна статистического анализа текстурных и цветовых гипотез."""
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -87,7 +86,7 @@ def test_load_analysis_table_rejects_test_split():
         analysis.load_analysis_table(Path("data/raw"), "test")
 
 
-def test_analyze_table_returns_primary_sensitivity_and_summary():
+def test_analyze_table_returns_primary_and_summary():
     result = analysis.analyze_table(
         analysis_table(),
         split="train",
@@ -101,15 +100,12 @@ def test_analyze_table_returns_primary_sensitivity_and_summary():
     lbp = result["lbp"]
     summary = result["summary"]
 
-    assert len(paired) == 4
+    assert len(paired) == 2
     assert set(paired["hypothesis"]) == {"entropy", "purple"}
-    assert len(lbp) == 2
-    assert set(lbp["metric"]) == {"chi2", "js"}
+    assert len(lbp) == 1
     assert set(summary["hypothesis"]) == {"entropy", "lbp", "purple"}
-    assert np.isfinite(paired.loc[paired["analysis"] == "primary", "p_holm"]).all()
-    assert paired.loc[paired["analysis"] == "sensitivity", "p_holm"].isna().all()
-    assert (paired.loc[paired["analysis"] == "sensitivity", "decision"] == "sensitivity").all()
-    assert (lbp.loc[lbp["analysis"] == "sensitivity", "decision"] == "sensitivity").all()
+    assert np.isfinite(paired["p_holm"]).all()
+    assert np.isfinite(lbp["p_holm"]).all()
     assert (summary["decision"] == "supported").all()
 
 
@@ -127,11 +123,7 @@ def test_run_analysis_writes_artifacts(tmp_path, monkeypatch):
         seed=4,
     )
 
-    for name in ("features.csv", "paired.csv", "lbp.csv", "summary.csv", "metadata.json"):
+    for name in ("paired.csv", "lbp.csv", "summary.csv"):
         assert (out_dir / name).is_file()
-    metadata = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["split"] == "train"
-    assert metadata["n_cells"] == len(table)
-    assert metadata["n_groups"] == 8
-    assert metadata["n_permutations"] == 19
-    assert metadata["seed"] == 4
+    assert not (out_dir / "features.csv").exists()
+    assert not (out_dir / "metadata.json").exists()
