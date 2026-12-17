@@ -1,7 +1,6 @@
 """Статистическая проверка текстурных и цветовых гипотез."""
 
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
@@ -61,7 +60,6 @@ def _paired_row(
     split: str,
     hypothesis: str,
     feature: str,
-    analysis: str,
     aggregation: str,
     expected_direction: int,
     seed: int,
@@ -79,11 +77,10 @@ def _paired_row(
         "split": split,
         "hypothesis": hypothesis,
         "feature": feature,
-        "analysis": analysis,
         "aggregation": aggregation,
         **result,
         "p_holm": np.nan,
-        "decision": "sensitivity" if analysis == "sensitivity" else "inconclusive",
+        "decision": "inconclusive",
     }
 
 
@@ -95,14 +92,13 @@ def analyze_table(
     n_bootstrap: int = 2000,
     seed: int = 4,
 ) -> dict[str, pd.DataFrame]:
-    """Запускает primary- и sensitivity-проверки по трём гипотезам."""
+    """Запускает primary-проверки по трём гипотезам."""
     paired_rows = [
         _paired_row(
             table,
             split=split,
             hypothesis="entropy",
             feature="gray_entropy",
-            analysis="primary",
             aggregation="mean",
             expected_direction=1,
             seed=seed,
@@ -113,82 +109,41 @@ def analyze_table(
             split=split,
             hypothesis="purple",
             feature="purple_hue_fraction",
-            analysis="primary",
-            aggregation="mean",
-            expected_direction=1,
-            seed=seed,
-            n_bootstrap=n_bootstrap,
-        ),
-        _paired_row(
-            table,
-            split=split,
-            hypothesis="entropy",
-            feature="gray_entropy",
-            analysis="sensitivity",
-            aggregation="median",
-            expected_direction=1,
-            seed=seed,
-            n_bootstrap=n_bootstrap,
-        ),
-        _paired_row(
-            table,
-            split=split,
-            hypothesis="purple",
-            feature="purple_hue_wide_fraction",
-            analysis="sensitivity",
             aggregation="mean",
             expected_direction=1,
             seed=seed,
             n_bootstrap=n_bootstrap,
         ),
     ]
-
-    lbp_primary = lbp_permutation_test(
+    lbp_result = lbp_permutation_test(
         table,
         LBP_BINS,
-        metric="chi2",
         n_permutations=n_permutations,
         seed=seed,
     )
-    lbp_sensitivity = lbp_permutation_test(
-        table,
-        LBP_BINS,
-        metric="js",
-        n_permutations=n_permutations,
-        seed=seed,
-    )
-    lbp_rows = [
-        {
-            "split": split,
-            "metric": "chi2",
-            "analysis": "primary",
-            **lbp_primary,
-            "p_holm": np.nan,
-            "decision": "inconclusive",
-        },
-        {
-            "split": split,
-            "metric": "js",
-            "analysis": "sensitivity",
-            **lbp_sensitivity,
-            "p_holm": np.nan,
-            "decision": "sensitivity",
-        },
-    ]
 
     paired = pd.DataFrame(paired_rows)
-    lbp = pd.DataFrame(lbp_rows)
-    primary_paired = paired[paired["analysis"] == "primary"].set_index("hypothesis")
+    lbp = pd.DataFrame(
+        [
+            {
+                "split": split,
+                **lbp_result,
+                "p_holm": np.nan,
+                "decision": "inconclusive",
+            }
+        ]
+    )
+    indexed = paired.set_index("hypothesis")
     adjusted = holm_adjust(
         {
-            "entropy": float(primary_paired.loc["entropy", "p_value"]),
-            "lbp": float(lbp_primary["p_value"]),
-            "purple": float(primary_paired.loc["purple", "p_value"]),
+            "entropy": float(indexed.loc["entropy", "p_value"]),
+            "lbp": float(lbp_result["p_value"]),
+            "purple": float(indexed.loc["purple", "p_value"]),
         }
     )
 
     for hypothesis in ("entropy", "purple"):
-        mask = (paired["hypothesis"] == hypothesis) & (paired["analysis"] == "primary")
+        mask = paired["hypothesis"] == hypothesis
         p_holm = adjusted[hypothesis]
         paired.loc[mask, "p_holm"] = p_holm
         row = paired.loc[mask].iloc[0]
@@ -200,12 +155,11 @@ def analyze_table(
             expected_direction=1,
         )
 
-    lbp_primary_mask = (lbp["metric"] == "chi2") & (lbp["analysis"] == "primary")
     lbp_p_holm = adjusted["lbp"]
-    lbp.loc[lbp_primary_mask, "p_holm"] = lbp_p_holm
-    lbp.loc[lbp_primary_mask, "decision"] = (
+    lbp.loc[0, "p_holm"] = lbp_p_holm
+    lbp.loc[0, "decision"] = (
         "supported"
-        if lbp_p_holm < 0.05 and lbp_primary["observed"] > lbp_primary["null_q95"]
+        if lbp_p_holm < 0.05 and lbp_result["observed"] > lbp_result["null_q95"]
         else "inconclusive"
     )
 
@@ -213,7 +167,6 @@ def analyze_table(
         "split",
         "hypothesis",
         "feature",
-        "analysis",
         "aggregation",
         "n_groups",
         "n_cells_0",
@@ -232,8 +185,6 @@ def analyze_table(
     ]
     lbp_columns = [
         "split",
-        "metric",
-        "analysis",
         "n_groups",
         "n_cells",
         "observed",
@@ -248,7 +199,7 @@ def analyze_table(
     lbp = lbp[lbp_columns]
 
     summary_rows = []
-    for _, row in paired[paired["analysis"] == "primary"].iterrows():
+    for _, row in paired.iterrows():
         summary_rows.append(
             {
                 "split": row["split"],
@@ -268,13 +219,13 @@ def analyze_table(
             "split": split,
             "hypothesis": "lbp",
             "test": "within-group permutation (chi2)",
-            "effect": lbp_primary["effect"],
+            "effect": lbp_result["effect"],
             "ci_low": np.nan,
             "ci_high": np.nan,
-            "null_q95": lbp_primary["null_q95"],
-            "p_value": lbp_primary["p_value"],
+            "null_q95": lbp_result["null_q95"],
+            "p_value": lbp_result["p_value"],
             "p_holm": lbp_p_holm,
-            "decision": lbp.loc[lbp_primary_mask, "decision"].iloc[0],
+            "decision": lbp.loc[0, "decision"],
         }
     )
     summary = pd.DataFrame(summary_rows)
@@ -290,10 +241,9 @@ def run_analysis(
     n_bootstrap: int = 2000,
     seed: int = 4,
 ) -> None:
-    """Считает признаки, запускает проверки и сохраняет результаты в CSV."""
+    """Считает признаки, запускает primary-проверки и сохраняет результаты в CSV."""
     table = load_analysis_table(data_dir, split)
     out_dir.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out_dir / "features.csv", index=False)
     results = analyze_table(
         table,
         split=split,
@@ -303,25 +253,6 @@ def run_analysis(
     )
     for name, frame in results.items():
         frame.to_csv(out_dir / f"{name}.csv", index=False)
-    metadata = {
-        "split": split,
-        "n_cells": len(table),
-        "n_groups": int(table["group"].nunique()),
-        "features": [column for column in table.columns if column not in {"target", "group"}],
-        "lbp_bins": list(LBP_BINS),
-        "seed": seed,
-        "n_bootstrap": n_bootstrap,
-        "n_permutations": n_permutations,
-        "sensitivity": [
-            "entropy: median aggregation",
-            "purple: wide hue/saturation range",
-            "lbp: Jensen-Shannon divergence",
-        ],
-    }
-    (out_dir / "metadata.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
 
 
 def main(argv: list[str] | None = None) -> None:

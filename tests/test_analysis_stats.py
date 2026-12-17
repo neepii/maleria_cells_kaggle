@@ -163,19 +163,6 @@ def test_lbp_permutation_test_excludes_groups_without_both_classes_and_is_reprod
     assert first == second
 
 
-def test_lbp_permutation_test_uses_jensen_shannon_metric():
-    result = lbp_permutation_test(
-        lbp_table(),
-        [f"lbp_{index}" for index in range(10)],
-        metric="js",
-        n_permutations=99,
-        seed=4,
-    )
-
-    assert result["metric"] == "js"
-    assert result["p_value"] == pytest.approx(0.01)
-
-
 def test_lbp_permutation_test_does_not_modify_table():
     table = lbp_table()
     before = table.copy()
