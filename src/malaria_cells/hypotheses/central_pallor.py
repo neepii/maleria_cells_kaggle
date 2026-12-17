@@ -1,4 +1,4 @@
-"""Гипотеза: центр заражённой клетки светлее периферии в меньшей степени."""
+"""Геометрический показатель для исследования центрального просветления."""
 
 import numpy as np
 from numpy.typing import NDArray
@@ -21,10 +21,10 @@ def extract(cell: Cell) -> dict[str, float]:
     """Разность яркости глубокой внутренней области и остальной части маски."""
     core, periphery = regions(cell)
     if not core.any() or not periphery.any():
-        return {"central_pallor": 0.0, "central_pallor_valid": 0.0}
+        return {"center_periphery_difference": 0.0, "center_periphery_valid": 0.0}
 
     gray = cell.gray
     return {
-        "central_pallor": float(gray[core].mean() - gray[periphery].mean()),
-        "central_pallor_valid": 1.0,
+        "center_periphery_difference": float(gray[core].mean() - gray[periphery].mean()),
+        "center_periphery_valid": 1.0,
     }

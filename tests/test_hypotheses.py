@@ -26,7 +26,7 @@ def test_all_features_preserve_read_only_cell(cell):
     values = features.extract_features(cell)
     assert values["mean_brightness"] > 0
     assert values["rms_contrast"] == 0
-    assert values["central_pallor_valid"] == 0
+    assert values["center_periphery_valid"] == 0
     assert all(np.isfinite(value) for value in values.values())
     np.testing.assert_array_equal(cell.rgb, before_rgb)
     np.testing.assert_array_equal(cell.mask, before_mask)
