@@ -26,6 +26,22 @@ def root(tmp_path: Path) -> Path:
     return root
 
 
+@pytest.mark.parametrize(
+    ("args", "split", "count"), [([], "train", 2), (["--split", "val"], "val", 1)]
+)
+def test_statistics(root, tmp_path, monkeypatch, args, split, count):
+    monkeypatch.chdir(tmp_path)
+    main(["statistics", "--data", str(root), *args])
+    output = tmp_path / "artifacts" / "statistics" / split
+    report = pd.read_csv(output / "statistics.csv").set_index("feature")
+    assert set(report.index) == set(
+        extract_features(load_cell(root / build_index(root).iloc[0]["path"]))
+    )
+    assert report["Uninfected_count"].eq(count).all()
+    assert report["Parasitized_count"].eq(count).all()
+    assert (output / "distributions.pdf").read_bytes().startswith(b"%PDF")
+
+
 def test_index_ignores_nested_copy_and_keeps_groups_together(root):
     for label in LABELS:
         copy = root / "cell_images" / label

@@ -1,4 +1,4 @@
-"""Проверка структуры набора и расчёт признаков на обучающей выборке."""
+"""Проверка набора, извлечение признаков и сравнение классов."""
 
 import argparse
 from pathlib import Path
@@ -27,13 +27,29 @@ def main(argv: list[str] | None = None) -> None:
     options.add_argument(
         "--limit", type=int, metavar="ЧИСЛО", help="Максимум клеток каждого класса для пробы"
     )
+    commands = parser.add_subparsers(dest="command", title="Команды")
+    statistics = commands.add_parser("statistics", help="Сравнить признаки двух классов")
+    statistics.add_argument(
+        "--data", type=Path, default=argparse.SUPPRESS, help="Каталог с данными"
+    )
+    statistics.add_argument("--split", choices=("train", "val"), default="train")
     args = parser.parse_args(argv)
+    if args.command and (args.features or args.limit is not None):
+        parser.error("--features и --limit применяются только при выгрузке признаков")
     if args.limit is not None and (args.limit < 1 or not args.features):
         parser.error("Для --limit укажите положительное число и путь к файлу через --features")
 
     try:
         root = find_root(args.data)
         index = build_index(root)
+        if args.command == "statistics":
+            from .statistics import write_report
+
+            output = Path("artifacts/statistics") / args.split
+            write_report(root, index[index["split"] == args.split], output)
+            print(f"Таблица и графики сохранены в {output}")
+            return
+
         counts = pd.crosstab(index["split"], index["target"])
         labels = {target: label for label, target in LABELS.items()}
         print(counts.reindex(SPLITS, fill_value=0).rename(columns=labels))
