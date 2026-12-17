@@ -17,7 +17,8 @@ from sklearn.metrics import (
 )
 
 from .dataset import LABELS, build_index, find_root
-from .features import extract_table
+from .features import extract_row, extract_table
+from .images import Cell, load_cell
 
 
 def train(data: Path, output: Path) -> tuple[dict[str, float], np.ndarray]:
@@ -54,12 +55,27 @@ def train(data: Path, output: Path) -> tuple[dict[str, float], np.ndarray]:
     return metrics, confusion_matrix(actual, predicted)
 
 
-def predict(model_path: Path, image: Path) -> dict[str, float]:
+def load_model(path: Path) -> RandomForestClassifier:
+    """Открывает доверенный файл модели проекта."""
+    model = joblib.load(path)
+    if (
+        not isinstance(model, RandomForestClassifier)
+        or not hasattr(model, "feature_names_in_")
+        or not np.array_equal(model.classes_, list(LABELS.values()))
+    ):
+        raise ValueError("Нужен обученный случайный лес для двух классов клеток.")
+    return model
+
+
+def predict_cell(model: RandomForestClassifier, cell: Cell) -> dict[str, float]:
     """Возвращает вероятности классов в порядке их числовых меток."""
-    model = joblib.load(model_path)
-    features = extract_table(image.parent, pd.DataFrame({"path": [image.name]}))
+    features = pd.DataFrame([extract_row(cell)])
     expected = model.feature_names_in_
     if set(features.columns) != set(expected):
         raise ValueError("Набор признаков изменился. Заново обучите модель командой train.")
     probabilities = model.predict_proba(features.loc[:, expected])[0]
     return {label: float(probabilities[target]) for label, target in LABELS.items()}
+
+
+def predict(model_path: Path, image: Path) -> dict[str, float]:
+    return predict_cell(load_model(model_path), load_cell(image))
