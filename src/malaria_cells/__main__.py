@@ -5,10 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import DEFAULT_MODEL
 from .dataset import LABELS, SPLITS, build_index, find_root
 from .features import extract_table
-
-DEFAULT_MODEL = Path("artifacts/random_forest.joblib")
 
 
 def main(argv: list[str] | None = None) -> None:
