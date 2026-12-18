@@ -127,3 +127,11 @@ def test_export_training_features(root, tmp_path, extra_args, per_class):
     assert train["rms_contrast"].eq(0.0).all()
     assert train["center_periphery_difference"].eq(0.0).all()
     assert train["center_periphery_valid"].eq(0.0).all()
+
+
+def test_relative_root_is_anchored_before_process_pool(root, tmp_path, monkeypatch):
+    index = build_index(root)
+    extract_table(root, index)  # пул процессов запускается в текущем каталоге
+    monkeypatch.chdir(root.parent)
+    table = extract_table(Path(root.name), index)
+    assert table["mean_red"].eq(160.0).all()
