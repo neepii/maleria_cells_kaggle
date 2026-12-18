@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from PIL import Image
 
 from malaria_cells import features, hypotheses
 from malaria_cells.hypotheses import rgb
@@ -12,7 +11,6 @@ from malaria_cells.images import Cell
 @pytest.fixture
 def cell():
     pixels = np.array([[(150, 90, 180), (0, 0, 0)]], dtype=np.uint8)
-    np.asarray(Image.fromarray(pixels).convert("HSV"))
     return Cell(pixels, pixels.any(axis=2))
 
 
