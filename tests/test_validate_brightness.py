@@ -9,7 +9,15 @@ from malaria_cells import validate_brightness as validation
 from malaria_cells.images import Cell
 
 
-def test_fixed_extractor_matches_pipeline_features():
+def test_rgb_baseline_excludes_background():
+    pixels = np.array([[(150, 90, 180), (100, 60, 120), (0, 0, 0)]], dtype=np.uint8)
+    values = validation.extract(Cell(pixels, pixels.any(axis=2)))
+    assert values["mean_red"] == 125
+    assert values["mean_green"] == 75
+    assert values["mean_blue"] == 150
+
+
+def test_fixed_extractor_matches_combined_feature_set():
     rgb = np.full((5, 5, 3), 180, dtype=np.uint8)
     rgb[1:4, 1:4] = 220
     values = validation.extract(Cell(rgb, np.ones((5, 5), dtype=bool)))

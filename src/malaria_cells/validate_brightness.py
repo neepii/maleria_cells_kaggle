@@ -22,7 +22,7 @@ from sklearn.metrics import (
 from .analysis import HYPOTHESES, summarize_hypotheses
 from .dataset import SPLIT_SEED, build_index, find_root
 from .features import extract_table
-from .hypotheses import central_pallor, mean_brightness, rgb, rms_contrast
+from .hypotheses import central_pallor, mean_brightness, rms_contrast
 from .images import Cell, load_cell
 
 RGB = ["mean_red", "mean_green", "mean_blue"]
@@ -32,8 +32,10 @@ FEATURE_SETS = {"rgb": RGB, "brightness": BRIGHTNESS, "combined": RGB + BRIGHTNE
 
 def extract(cell: Cell) -> dict[str, float]:
     """Один фиксированный набор для сравнения независимо от других модулей проекта."""
+    channel_means = cell.rgb[cell.mask].mean(axis=0)
+    rgb = dict(zip(RGB, map(float, channel_means), strict=True))
     return (
-        rgb.extract(cell)
+        rgb
         | mean_brightness.extract(cell)
         | central_pallor.extract(cell)
         | rms_contrast.extract(cell)

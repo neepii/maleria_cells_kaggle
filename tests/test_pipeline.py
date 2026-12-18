@@ -95,7 +95,8 @@ def test_rgb_and_mask(root):
 def test_features_exclude_background(root):
     cell = load_cell(root / build_index(root).iloc[0]["path"])
     features = extract_features(cell)
-    assert [features[f"mean_{c}"] for c in ("red", "green", "blue")] == [160, 30, 90]
+    assert features["mean_brightness"] == pytest.approx(cell.gray[0, 1])
+    assert features["gray_entropy"] == 0
 
 
 def test_rejects_missing_or_inconsistent_features(root):
@@ -118,9 +119,7 @@ def test_export_training_features(root, tmp_path, extra_args, per_class):
     train = pd.read_csv(output)
     assert train["target"].value_counts().to_dict() == {0: per_class, 1: per_class}
     assert train["split"].eq("train").all()
-    assert train["mean_red"].eq(160.0).all()
-    assert train["mean_green"].eq(30.0).all()
-    assert train["mean_blue"].eq(90.0).all()
+    assert {"mean_red", "mean_green", "mean_blue"}.isdisjoint(train.columns)
     assert train["mean_brightness"].tolist() == pytest.approx(
         [(0.2125 * 160 + 0.7154 * 30 + 0.0721 * 90) / 255] * len(train)
     )
@@ -131,7 +130,7 @@ def test_export_training_features(root, tmp_path, extra_args, per_class):
 
 def test_relative_root_is_anchored_before_process_pool(root, tmp_path, monkeypatch):
     index = build_index(root)
-    extract_table(root, index)  # пул процессов запускается в текущем каталоге
+    expected = extract_table(root, index)  # пул процессов запускается в текущем каталоге
     monkeypatch.chdir(root.parent)
     table = extract_table(Path(root.name), index)
-    assert table["mean_red"].eq(160.0).all()
+    pd.testing.assert_frame_equal(table, expected)
