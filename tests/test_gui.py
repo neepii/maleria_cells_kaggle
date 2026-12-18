@@ -1,6 +1,7 @@
 """Тесты окон на искусственных данных без дисплея и сети."""
 
 import sys
+from threading import Event
 
 import joblib
 import pytest
@@ -77,6 +78,38 @@ def test_missing_model(app, window, tmp_path):
     finish(app, window.task)
     assert "Не найдена встроенная модель" in window.message.text()
     assert window.scores.isHidden()
+
+
+def test_reentry_blocked_until_finished_is_processed(app, window, tmp_path, monkeypatch):
+    started, resume = Event(), Event()
+
+    def pause_loading(path):
+        started.set()
+        resume.wait(10)
+        raise FileNotFoundError
+
+    monkeypatch.setattr("malaria_cells.gui.load_cell", pause_loading)
+    paths = [tmp_path / "first.png", tmp_path / "second.png"]
+    window.open_files(paths)
+    task = window.task
+    try:
+        assert started.wait(5)
+        window.open_files([tmp_path / "other.png"])
+        window.show_image(1)
+        assert window.task is task
+        assert window.files == paths
+        assert window.index == 0
+    finally:
+        resume.set()
+        assert task.wait(15000)
+
+    # Поток завершён, но сигнал finished ещё в очереди Qt.
+    window.show_image(1)
+    assert window.task is task
+    app.processEvents()
+    window.show_image(1)
+    finish(app, window.task)
+    assert window.index == 1
 
 
 def test_invalid_model_and_black_background(app, window, tmp_path):
