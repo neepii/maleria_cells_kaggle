@@ -112,6 +112,15 @@ def test_reentry_blocked_until_finished_is_processed(app, window, tmp_path, monk
     assert window.index == 1
 
 
+def test_close_with_finished_signal_pending(app, window, tmp_path):
+    window.open_files([tmp_path / "missing.png"])
+    assert window.task.wait(15000)
+    assert not window.close()
+    assert not window.close()
+    app.processEvents()
+    assert not window.isVisible()
+
+
 def test_invalid_model_and_black_background(app, window, tmp_path):
     joblib.dump({"invalid": True}, window.model_path)
     image = tmp_path / "клетка.png"
