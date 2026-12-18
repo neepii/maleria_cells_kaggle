@@ -74,6 +74,9 @@ def extract_table(
     """
     if samples.empty:
         raise ValueError("В выбранной части набора нет изображений")
+    # Процессы пула могут быть запущены из другого каталога, поэтому путь
+    # фиксируем один раз в текущем процессе.
+    root = Path(root).resolve()
     paths = samples["path"].tolist()
     if extract is extract_features:
         results = Parallel(n_jobs=n_jobs)(
