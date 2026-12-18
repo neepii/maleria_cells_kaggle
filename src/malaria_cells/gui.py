@@ -77,6 +77,7 @@ class Window(QWidget):
         self.index = 0
         self.model = None
         self.task = None
+        self.close_requested = False
         self.setWindowTitle("Классификация эритроцитов")
         self.setWindowIcon(icon("cell", "#0f766e"))
         self.setObjectName("window")
@@ -272,8 +273,12 @@ class Window(QWidget):
 
     def complete(self):
         task = self.task
-        self.model = task.model
         self.busy(False)
+        if self.close_requested:
+            self.close_requested = False
+            self.close()
+            return
+        self.model = task.model
         if task.image.isNull():
             self.hint.setText("Снимок недоступен")
         else:
@@ -310,9 +315,9 @@ class Window(QWidget):
         QApplication.clipboard().setText("\n".join(lines))
 
     def closeEvent(self, event):
-        if self.task and self.task.isRunning():
+        if self.loading:
+            self.close_requested = True
             event.ignore()
-            self.task.finished.connect(self.close, Qt.ConnectionType.UniqueConnection)
         else:
             super().closeEvent(event)
 
