@@ -12,7 +12,7 @@ from malaria_cells.images import Cell
 @pytest.fixture
 def cell():
     pixels = np.array([[(150, 90, 180), (0, 0, 0)]], dtype=np.uint8)
-    hsv = np.asarray(Image.fromarray(pixels).convert("HSV"))
+    np.asarray(Image.fromarray(pixels).convert("HSV"))
     return Cell(pixels, pixels.any(axis=2))
 
 
@@ -43,9 +43,7 @@ def modules(tmp_path, monkeypatch):
 
 
 def test_new_module_joins_pipeline_without_registration(modules, cell):
-    (modules / "sample_area.py").write_text(
-        "def extract(cell): return {'area': cell.mask.sum()}"
-    )
+    (modules / "sample_area.py").write_text("def extract(cell): return {'area': cell.mask.sum()}")
     (modules / "_notes.py").write_text("raise AssertionError")
     (modules / "helpers").mkdir()
     (modules / "helpers" / "__init__.py").write_text("raise AssertionError")
