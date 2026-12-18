@@ -223,6 +223,8 @@ class Window(QWidget):
             event.acceptProposedAction()
 
     def open_files(self, paths):
+        if self.loading or not paths:
+            return
         if not self.files:
             self.bar.layout().insertWidget(0, self.open)
             self.open.show()
@@ -233,6 +235,8 @@ class Window(QWidget):
         self.show_image(0)
 
     def busy(self, loading):
+        # Задача занята до обработки finished в потоке интерфейса.
+        self.loading = loading
         self.open.setEnabled(not loading)
         multiple = len(self.files) > 1
         self.prev.setVisible(multiple)
@@ -242,8 +246,10 @@ class Window(QWidget):
         self.counter.setText(f"{self.index + 1} из {len(self.files)}" if multiple else "")
 
     def show_image(self, index):
+        if self.loading or not 0 <= index < len(self.files):
+            return
         self.index = index
-        self.busy(bool(self.files))
+        self.busy(True)
         self.scores.hide()
         self.copy.hide()
         self.result.hide()
